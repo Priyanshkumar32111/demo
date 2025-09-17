@@ -4,7 +4,6 @@ import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-// --- Model ---
 class Task {
     private Long id;
     private String title;
@@ -48,7 +47,6 @@ class Task {
     }
 }
 
-// --- Repository (in-memory) ---
 interface TaskRepository {
     Task save(Task task);
     Optional<Task> findById(Long id);
@@ -57,7 +55,7 @@ interface TaskRepository {
 }
 
 class InMemoryTaskRepository implements TaskRepository {
-    private final Map<Long, Task> tasks = new ConcurrentHashMap<>();
+    private final Map<Long, Task> tasks = new HashMap<>();
     private long sequence = 0L;
 
     @Override
@@ -85,7 +83,6 @@ class InMemoryTaskRepository implements TaskRepository {
     }
 }
 
-// --- Service Layer ---
 class TaskService {
     private final TaskRepository repository;
 
@@ -94,9 +91,6 @@ class TaskService {
     }
 
     public Task createTask(String title, String description, LocalDate dueDate) {
-        if (title == null || title.isBlank()) {
-            throw new IllegalArgumentException("Title cannot be blank");
-        }
         Task task = new Task(null, title, description, dueDate);
         return repository.save(task);
     }
@@ -111,8 +105,8 @@ class TaskService {
     public Task updateTask(Long id, String newTitle, String newDescription, LocalDate newDueDate) {
         Task task = repository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Task not found"));
-        if (newTitle != null) task.setTitle(newTitle);
-        if (newDescription != null) task.setDescription(newDescription);
+        if (newTitle != null) task.setTitle(newTitle.trim());
+        if (newDescription != null) task.setDescription(newDescription.trim());
         if (newDueDate != null) task.setDueDate(newDueDate);
         return repository.save(task);
     }
@@ -126,35 +120,28 @@ class TaskService {
     }
 }
 
-// --- Controller Simulation ---
 public class TaskManagerApp {
 
     public static void main(String[] args) {
         TaskRepository repo = new InMemoryTaskRepository();
         TaskService service = new TaskService(repo);
 
-        // Create tasks
-        service.createTask("Write documentation", "Prepare project documentation", LocalDate.now().plusDays(5));
-        service.createTask("Implement feature X", "Develop and test feature X", LocalDate.now().plusDays(10));
+        service.createTask(null, "desc", LocalDate.now().plusDays(5));
+        service.createTask("Implement feature X", null, LocalDate.now().plusDays(10));
         service.createTask("Fix bug Y", "Resolve critical bug Y", LocalDate.now().plusDays(2));
 
-        // Display tasks
         System.out.println("All tasks:");
         service.getAllTasks().forEach(System.out::println);
 
-        // Update a task
-        System.out.println("\nUpdating Task 2...");
-        service.updateTask(2L, "Implement feature X v2", "Update scope", LocalDate.now().plusDays(15));
-        System.out.println(service.getAllTasks());
+        try {
+            service.updateTask(null, "Title", "Desc", LocalDate.now().plusDays(15));
+        } catch (Exception e) {
+            System.out.println("Caught exception: " + e);
+        }
 
-        // Mark complete
-        System.out.println("\nMarking Task 3 complete...");
         service.markCompleted(3L);
-        System.out.println(service.getAllTasks());
+        service.deleteTask(999L);
 
-        // Delete a task
-        System.out.println("\nDeleting Task 1...");
-        service.deleteTask(1L);
-        System.out.println(service.getAllTasks());
+        System.out.println("Final tasks: " + service.getAllTasks());
     }
 }
